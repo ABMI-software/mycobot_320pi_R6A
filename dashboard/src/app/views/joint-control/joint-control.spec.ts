@@ -74,6 +74,18 @@ describe('JointControl', () => {
     expect(page.querySelector('.pending')).toBeNull();
   });
 
+  it('envoie directement les six axes à 0° avec « Tout à 0° »', async () => {
+    typeAngle('J1', 45);
+    page.querySelector<HTMLInputElement>('#speed')!.value = '50';
+    page.querySelector<HTMLInputElement>('#speed')!.dispatchEvent(new Event('input'));
+
+    button('Tout à 0°').click();
+    await fixture.whenStable();
+
+    expect(lastCommand()).toEqual({ action: 'send_angles', angles: [0, 0, 0, 0, 0, 0], speed: 50 });
+    expect(page.querySelector('.pending')).toBeNull();
+  });
+
   it('place les curseurs sur la pose réelle lue sur le robot', async () => {
     button('Lire la pose actuelle').click();
     expect(lastCommand()).toEqual({ action: 'get_angles' });
@@ -178,6 +190,7 @@ describe('JointControl', () => {
 
     expect(button('Envoyer les angles').disabled).toBe(true);
     expect(button('Position home').disabled).toBe(true);
+    expect(button('Tout à 0°').disabled).toBe(true);
     expect(button('Lire la pose actuelle').disabled).toBe(true);
   });
 });

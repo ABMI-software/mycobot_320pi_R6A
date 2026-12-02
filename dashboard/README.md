@@ -117,6 +117,9 @@ Avant tout envoi, cliquer sur **« Lire la pose actuelle »** : au démarrage le
 à la position du bras. Ensuite, ne modifier qu'un axe de quelques degrés. Le bas de l'interface doit afficher
 `OK: angles envoyés [...]`.
 
+**« Position home » et « Tout à 0° » font bouger le bras dès le clic**, sans passer par « Envoyer ».
+Tout à 0° met le bras à la verticale (J3 passe de −127° à 0° depuis home) : vérifier l'espace au-dessus.
+
 En position cartésienne, l'envoi reste bloqué tant que la position n'a pas été lue. Ne déplacer qu'un
 axe de quelques millimètres, puis **relire la position** : `send_coords` répond `OK` même quand le bras
 manque sa cible (247,8 mm d'erreur mesurés le 20/08/2026, blocage de cardan près de RY = −80°, voir

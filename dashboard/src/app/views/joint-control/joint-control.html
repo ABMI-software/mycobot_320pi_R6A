@@ -238,23 +238,23 @@
         }
 
         <div class="secondary-actions">
-          <button type="button" class="btn btn-secondary wide" [disabled]="!robot.connected()" (click)="goHome()">
-            <app-icon name="home" />Position home
-          </button>
           <button
             type="button"
-            class="btn btn-ghost"
+            class="btn btn-secondary"
             [class.wide]="target() === 'coords'"
-            [disabled]="!draft().changedCount()"
-            (click)="revert()"
+            [disabled]="!robot.connected()"
+            (click)="goHome()"
           >
-            <app-icon name="undo" />Annuler
+            <app-icon name="home" />Position home
           </button>
           @if (target() === 'angles') {
-            <button type="button" class="btn btn-ghost" (click)="draft().zero()">
+            <button type="button" class="btn btn-secondary" [disabled]="!robot.connected()" (click)="sendZero()">
               <app-icon name="target" />Tout à 0°
             </button>
           }
+          <button type="button" class="btn btn-ghost wide" [disabled]="!draft().changedCount()" (click)="revert()">
+            <app-icon name="undo" />Annuler
+          </button>
         </div>
 
         @if (error(); as message) {

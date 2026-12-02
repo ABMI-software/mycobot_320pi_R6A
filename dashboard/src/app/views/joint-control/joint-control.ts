@@ -154,6 +154,12 @@ export class JointControl {
     });
   }
 
+  /** Envoie directement les six axes à 0°, à la vitesse choisie (go_zero imposerait 30 côté Pi). */
+  protected sendZero(): void {
+    this.drafts.angles.zero();
+    this.send();
+  }
+
   protected goHome(): void {
     this.run(() => {
       this.robot.goHome();

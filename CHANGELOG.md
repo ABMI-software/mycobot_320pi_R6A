@@ -18,7 +18,9 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Les champs cartésiens partent de la position lue (`get_coords`) : l'envoi est bloqué avant une
   première lecture. Après un envoi dans un onglet, l'autre est signalé comme désynchronisé.
 - Un avertissement sous le bouton rappelle que `send_coords` répond `OK` même quand le bras manque
-  sa cible (mesuré le 20/08/2026). 31 tests unitaires. Vérifié contre le faux rosbridge seulement.
+  sa cible (mesuré le 20/08/2026). Vérifié contre le faux rosbridge seulement.
+- **« Tout à 0° » envoie directement** les six axes à 0° (`send_angles`, à la vitesse choisie)
+  au lieu de seulement remettre les curseurs à zéro. 32 tests unitaires.
 
 ### Ajouté — dashboard web Angular de pilotage du robot (20/11)
 

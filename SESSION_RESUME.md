@@ -4,7 +4,8 @@
 
 - Vue renommée « Pilotage du bras » : onglet angles inchangé + onglet cartésien (`send_coords`,
   lecture `get_coords` obligatoire avant le premier envoi, trajectoire linéaire ou angulaire).
-- 31 tests ; vérifié dans Chrome contre le faux rosbridge uniquement.
+- « Tout à 0° » envoie maintenant directement les six axes à 0° (avant : curseurs seulement).
+- 32 tests ; vérifié dans Chrome contre le faux rosbridge uniquement.
 - **Reste à faire** : essai sur le robot réel. Ne bouger qu'un axe de quelques millimètres, puis
   relire la position : `send_coords` rend `OK` même en manquant sa cible.
 
