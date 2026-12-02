@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { RosClient, RosNotConnectedError } from '../ros/ros-client';
 import { FakeRosClient } from '../ros/testing/fake-ros-client';
 import { firstValueFrom } from 'rxjs';
-import { InvalidCommandError, RobotReplyError, RobotService, parseReading } from './robot.service';
+import { InvalidCommandError, RobotReplyError, RobotService, RobotSilentError, parseReading } from './robot.service';
 
 describe('RobotService', () => {
   let ros: FakeRosClient;
@@ -93,12 +93,56 @@ describe('RobotService', () => {
     });
 
     it("échoue si la Pi ne répond pas dans le délai", async () => {
-      await expect(firstValueFrom(robot.readAngles(10))).rejects.toThrow(RobotReplyError);
+      await expect(firstValueFrom(robot.readAngles(10))).rejects.toThrow(RobotSilentError);
     });
 
     it('refuse une réponse illisible (pymycobot renvoie -1 si le bras ne répond pas)', () => {
       expect(() => parseReading('ANGLES', 'ANGLES: -1')).toThrow(/illisible/);
       expect(() => parseReading('ANGLES', 'ANGLES: [1.0, 2.0]')).toThrow(/illisible/);
+    });
+  });
+
+  describe('servos (power_on / power_off)', () => {
+    const lastCommand = () => JSON.parse((ros.published.at(-1)!.message as { data: string }).data);
+
+    it("relâche les servos avec power_off et rend l'accusé de la Pi", async () => {
+      const reply = firstValueFrom(robot.setServos(false));
+
+      expect(lastCommand()).toEqual({ action: 'power_off' });
+      // Une réponse à une autre demande ne doit pas passer pour l'accusé.
+      ros.emit('/from_robot', { data: 'ANGLES: [0.0, 8.0, -127.0, 40.0, 0.0, 0.0]' });
+      ros.emit('/from_robot', { data: 'OK: moteurs relâchés' });
+
+      await expect(reply).resolves.toBe('OK: moteurs relâchés');
+    });
+
+    it("fixe les servos avec power_on et n'accepte pas l'accusé inverse", async () => {
+      const reply = firstValueFrom(robot.setServos(true));
+
+      expect(lastCommand()).toEqual({ action: 'power_on' });
+      ros.emit('/from_robot', { data: 'OK: moteurs relâchés' });
+      ros.emit('/from_robot', { data: 'OK: moteurs allumés' });
+
+      await expect(reply).resolves.toBe('OK: moteurs allumés');
+    });
+
+    it("échoue sur une réponse d'erreur de la Pi", async () => {
+      const reply = firstValueFrom(robot.setServos(true));
+
+      ros.emit('/from_robot', { data: 'ERROR: Robot non connecté' });
+
+      await expect(reply).rejects.toThrow('La Pi a refusé la commande : ERROR: Robot non connecté');
+    });
+
+    it('signale une Pi muette par RobotSilentError', async () => {
+      await expect(firstValueFrom(robot.setServos(false, 10))).rejects.toThrow(RobotSilentError);
+    });
+
+    it("échoue sans rien publier quand rosbridge est déconnecté", async () => {
+      ros.status.set('disconnected');
+
+      await expect(firstValueFrom(robot.setServos(false))).rejects.toThrow(RosNotConnectedError);
+      expect(ros.published).toEqual([]);
     });
   });
 

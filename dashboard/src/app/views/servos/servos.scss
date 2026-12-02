@@ -1,0 +1,432 @@
+:host {
+  display: grid;
+  gap: 24px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 350px;
+  gap: 20px;
+  align-items: start;
+}
+
+.side {
+  position: sticky;
+  top: calc(var(--topbar-h) + 20px);
+  display: grid;
+  gap: 20px;
+}
+
+// -----------------------------------------------------------------------------
+// Interrupteurs ON / OFF
+// -----------------------------------------------------------------------------
+
+.servos {
+  display: grid;
+  gap: 18px;
+}
+
+.switches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.switch {
+  --tone: var(--ok);
+  --tone-top: #45e89b;
+  --tone-bottom: #22c97b;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 28px 16px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--bg-deep);
+  text-align: center;
+  transition:
+    border-color var(--dur) var(--ease-out),
+    background var(--dur) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out);
+
+  &[data-tone='release'] {
+    --tone: var(--danger);
+    --tone-top: #ff8080;
+    --tone-bottom: #f04848;
+  }
+
+  // L'interrupteur du dernier ordre accusé reste éclairé.
+  &.is-current {
+    border-color: color-mix(in srgb, var(--tone) 45%, transparent);
+    background: color-mix(in srgb, var(--tone) 7%, var(--bg-deep));
+    box-shadow: 0 0 32px -12px color-mix(in srgb, var(--tone) 60%, transparent);
+  }
+}
+
+.round {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  width: 132px;
+  height: 132px;
+  margin-bottom: 10px;
+  border: 4px solid color-mix(in srgb, var(--tone) 35%, var(--bg-deep));
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 30%, var(--tone-top), var(--tone-bottom));
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.3),
+    inset 0 -6px 14px rgb(0 0 0 / 0.18),
+    0 12px 30px -10px color-mix(in srgb, var(--tone) 75%, transparent);
+  color: var(--on-color);
+  cursor: pointer;
+  transition:
+    transform var(--dur) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out),
+    filter var(--dur) var(--ease-out),
+    opacity var(--dur) var(--ease-out);
+
+  app-icon {
+    font-size: 1.35rem;
+  }
+
+  &:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.3),
+      inset 0 -6px 14px rgb(0 0 0 / 0.18),
+      0 18px 40px -10px color-mix(in srgb, var(--tone) 85%, transparent);
+  }
+
+  &:active:not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+  }
+
+  &:focus-visible {
+    outline-offset: 5px;
+  }
+
+  &:disabled {
+    filter: grayscale(0.85);
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .is-current & {
+    box-shadow:
+      inset 0 2px 0 rgb(255 255 255 / 0.3),
+      inset 0 -6px 14px rgb(0 0 0 / 0.18),
+      0 0 0 6px color-mix(in srgb, var(--tone) 18%, transparent),
+      0 12px 36px -8px color-mix(in srgb, var(--tone) 85%, transparent);
+  }
+}
+
+.round-label {
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.06em;
+}
+
+.switch-title {
+  font-size: 1rem;
+}
+
+.switch-text {
+  max-width: 24ch;
+  color: var(--text-3);
+  font-size: 0.82rem;
+}
+
+.warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: color-mix(in srgb, var(--danger) 80%, white);
+  font-size: 0.85rem;
+
+  app-icon {
+    margin-top: 2px;
+    color: var(--danger);
+  }
+}
+
+// Confirmation du relâchement, à la place de l'avertissement.
+.confirm {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 14px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--danger) 9%, transparent);
+  animation: view-in 0.25s var(--ease-out) both;
+}
+
+.confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
+}
+
+.confirm-body {
+  display: grid;
+  gap: 2px;
+}
+
+.confirm-title {
+  font-weight: 650;
+}
+
+.confirm-text {
+  color: var(--text-2);
+  font-size: 0.875rem;
+}
+
+.confirm-actions {
+  display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.last-order {
+  color: var(--text-3);
+  font-size: 0.8rem;
+
+  time {
+    color: var(--text-2);
+    font-family: var(--font-mono);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Liaison avec la Pi
+// -----------------------------------------------------------------------------
+
+.link {
+  display: grid;
+  gap: 18px;
+}
+
+.link-status {
+  --tone: var(--text-3);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--text-2);
+  font-size: 0.85rem;
+
+  &[data-link='ok'] {
+    --tone: var(--ok);
+  }
+
+  &[data-link='silent'] {
+    --tone: var(--warn);
+  }
+
+  &[data-link='error'] {
+    --tone: var(--danger);
+  }
+
+  > app-icon {
+    margin-top: 2px;
+    color: var(--tone);
+  }
+
+  code {
+    color: var(--text);
+    font-size: 0.8rem;
+  }
+
+  .hint {
+    display: block;
+    margin-top: 4px;
+    color: var(--text-3);
+  }
+}
+
+.spinning {
+  animation: spin 1.4s linear infinite;
+}
+
+.pose-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pose-time {
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+
+.pose-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pose-cell {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--joint);
+  border-radius: var(--r-sm);
+  background: var(--bg-deep);
+}
+
+.pose-name {
+  color: var(--joint);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.pose-value {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+// -----------------------------------------------------------------------------
+// Déroulé d'une séance
+// -----------------------------------------------------------------------------
+
+.steps {
+  display: grid;
+  margin: 0;
+  padding: 8px 18px 12px;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+
+  // Trait qui relie les pastilles d'une étape à la suivante.
+  &:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    top: 42px;
+    bottom: -8px;
+    left: 13px;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--line);
+  }
+
+  &.is-done:not(:last-child)::before {
+    background: color-mix(in srgb, var(--ok) 45%, transparent);
+  }
+}
+
+.step-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-size: 0.8rem;
+  font-weight: 700;
+  transition:
+    background var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out),
+    color var(--dur) var(--ease-out);
+
+  .is-current & {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--text);
+  }
+
+  .is-done & {
+    border-color: color-mix(in srgb, var(--ok) 50%, transparent);
+    background: color-mix(in srgb, var(--ok) 14%, transparent);
+    color: var(--ok);
+  }
+}
+
+.step-text {
+  display: grid;
+
+  strong {
+    font-size: 0.9rem;
+  }
+
+  span {
+    color: var(--text-3);
+    font-size: 0.8rem;
+  }
+
+  .is-current & strong {
+    color: var(--text);
+  }
+}
+
+.step-link {
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 0.82rem;
+  text-decoration: none;
+}
+
+// -----------------------------------------------------------------------------
+// Écrans plus étroits
+// -----------------------------------------------------------------------------
+
+@media (max-width: 1280px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    position: static;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .switches {
+    gap: 10px;
+  }
+
+  .switch {
+    padding: 20px 10px 16px;
+  }
+
+  .round {
+    width: 108px;
+    height: 108px;
+  }
+
+  .confirm {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .confirm-icon {
+    display: none;
+  }
+
+  .confirm-actions {
+    flex-direction: column-reverse;
+  }
+}

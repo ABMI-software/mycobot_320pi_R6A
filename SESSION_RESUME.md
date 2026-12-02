@@ -1,5 +1,15 @@
 # Reprise — pick adaptatif LIVE par démonstration
 
+## Dashboard : vues « Servos du bras » et « Scène Gazebo » (2 décembre 2026)
+
+- Deux anciens écrans repris en Angular : `scripts/servos_gui.py` (PyQt5) → « Servos du bras »,
+  `sim_scene_panel.py` (Tkinter) → « Scène Gazebo ». Choisis parce qu'ils passent déjà par ROS ;
+  gripper et pick-and-place parlent TCP à la Pi, le panneau de tri lance des programmes locaux.
+- OFF (`power_off`) relâche les servos : le bras tombe. Proposé derrière une confirmation.
+- 59 tests ; vérifié dans Chrome contre le faux rosbridge uniquement.
+- **Reste à faire** : essayer « Servos du bras » sur le robot réel (tenir le bras avant OFF), et
+  « Scène Gazebo » avec `real_table.launch.py demo:=false panel:=false` + rosbridge sur la tour.
+
 ## Dashboard : onglet « Position de l'outil » (2 décembre 2026)
 
 - Vue renommée « Pilotage du bras » : onglet angles inchangé + onglet cartésien (`send_coords`,

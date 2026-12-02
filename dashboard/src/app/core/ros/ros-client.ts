@@ -22,11 +22,29 @@ export abstract class RosClient {
 
   /** Flux des messages d'un topic. Le désabonnement RxJS désabonne aussi côté ROS. */
   abstract subscribe<T>(topic: string, messageType: string): Observable<T>;
+
+  /**
+   * Appelle un service ROS : émet sa réponse puis se termine.
+   * Échoue avec RosNotConnectedError si rosbridge est injoignable, RosServiceError si l'appel échoue.
+   * Se désabonner n'annule pas l'appel côté ROS : la réponse est seulement ignorée.
+   */
+  abstract callService<Req, Res>(service: string, serviceType: string, request: Req): Observable<Res>;
 }
 
 export class RosNotConnectedError extends Error {
   constructor() {
     super('Pas de connexion à rosbridge : commande non envoyée.');
     this.name = 'RosNotConnectedError';
+  }
+}
+
+/** rosbridge a refusé ou n'a pas pu mener l'appel (service absent, nœud arrêté…). */
+export class RosServiceError extends Error {
+  constructor(
+    readonly service: string,
+    reason: string,
+  ) {
+    super(`Échec de l'appel à ${service} : ${reason}`);
+    this.name = 'RosServiceError';
   }
 }

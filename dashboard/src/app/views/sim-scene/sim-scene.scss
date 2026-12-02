@@ -1,0 +1,258 @@
+:host {
+  display: grid;
+  gap: 24px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 350px;
+  gap: 20px;
+  align-items: start;
+}
+
+.side {
+  position: sticky;
+  top: calc(var(--topbar-h) + 20px);
+  display: grid;
+  gap: 20px;
+}
+
+// -----------------------------------------------------------------------------
+// État de la scène
+// -----------------------------------------------------------------------------
+
+.status {
+  --tone: var(--warn);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 20px 18px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 10%, transparent), transparent 70%);
+  transition: background var(--dur) var(--ease-out);
+
+  &[data-phase='busy'] {
+    --tone: var(--info);
+  }
+
+  &[data-phase='ready'] {
+    --tone: var(--ok);
+  }
+
+  &[data-phase='failed'] {
+    --tone: var(--danger);
+  }
+}
+
+.status-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  box-shadow: 0 0 24px -6px color-mix(in srgb, var(--tone) 60%, transparent);
+  color: var(--tone);
+  font-size: 1.3rem;
+}
+
+.status-body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.status-text {
+  font-size: 1.05rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.status-meta {
+  color: var(--text-3);
+  font-size: 0.82rem;
+
+  code {
+    color: var(--text-2);
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Étapes : randomiser, puis lancer la prise
+// -----------------------------------------------------------------------------
+
+.actions {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.action {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 250px;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--bg-deep);
+  transition:
+    border-color var(--dur) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out);
+
+  .btn {
+    width: 100%;
+  }
+
+  // L'étape à faire maintenant ressort, comme la ligne modifiée du pilotage.
+  &.is-next {
+    border-color: rgb(230 65 122 / 0.45);
+    box-shadow: 0 0 28px -14px rgb(230 65 122 / 0.8);
+  }
+}
+
+.action-num {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-weight: 700;
+  transition:
+    background var(--dur) var(--ease-out),
+    border-color var(--dur) var(--ease-out),
+    color var(--dur) var(--ease-out);
+
+  .is-next & {
+    border-color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--text);
+  }
+}
+
+.action-text {
+  display: grid;
+  gap: 2px;
+
+  span {
+    color: var(--text-3);
+    font-size: 0.85rem;
+  }
+}
+
+.note {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 0;
+  color: var(--text-3);
+  font-size: 0.82rem;
+
+  app-icon {
+    flex: none;
+    margin-top: 2px;
+    color: var(--info);
+  }
+}
+
+.alert {
+  margin-top: 12px;
+}
+
+// -----------------------------------------------------------------------------
+// Détails
+// -----------------------------------------------------------------------------
+
+.facts {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+
+  dt {
+    color: var(--text-3);
+    font-size: 0.78rem;
+  }
+
+  dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    color: var(--text-2);
+    font-size: 0.85rem;
+  }
+
+  code {
+    color: var(--text);
+    font-size: 0.8rem;
+  }
+}
+
+.launch {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--bg-deep);
+  animation: view-in 0.25s var(--ease-out) both;
+}
+
+.launch-command {
+  color: var(--text);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.launch-hint {
+  color: var(--text-3);
+  font-size: 0.78rem;
+}
+
+// -----------------------------------------------------------------------------
+// Écrans plus étroits
+// -----------------------------------------------------------------------------
+
+@media (max-width: 1280px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .side {
+    position: static;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .action {
+    grid-template-columns: 36px minmax(0, 1fr);
+
+    .btn {
+      grid-column: 1 / -1;
+    }
+  }
+}

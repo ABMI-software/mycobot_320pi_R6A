@@ -22,10 +22,24 @@ export interface DashboardView {
  */
 export const VIEWS: readonly DashboardView[] = [
   {
+    path: 'servos',
+    title: 'Servos du bras',
+    icon: 'power',
+    description: 'Relâcher les servos pour placer le bras à la main, puis les fixer avant de piloter.',
+    loadComponent: () => import('./servos/servos').then((m) => m.Servos),
+  },
+  {
     path: 'joints',
     title: 'Pilotage du bras',
     icon: 'arm',
     description: "Régler les angles des six axes ou la position de l'outil, puis les envoyer au robot.",
     loadComponent: () => import('./joint-control/joint-control').then((m) => m.JointControl),
+  },
+  {
+    path: 'scene',
+    title: 'Scène Gazebo',
+    icon: 'cube',
+    description: 'Randomiser le cube et le bac rouges dans la simulation, puis lancer une prise.',
+    loadComponent: () => import('./sim-scene/sim-scene').then((m) => m.SimScene),
   },
 ];

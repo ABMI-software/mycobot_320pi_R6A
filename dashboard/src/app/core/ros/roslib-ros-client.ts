@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, InjectionToken, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
-import { Ros, Topic } from 'roslib';
-import { ConnectionStatus, RosClient, RosNotConnectedError } from './ros-client';
+import { Ros, Service, Topic } from 'roslib';
+import { ConnectionStatus, RosClient, RosNotConnectedError, RosServiceError } from './ros-client';
 
 /** URL du WebSocket rosbridge, fournie par provideRos() dans app.config.ts. */
 export const ROSBRIDGE_URL = new InjectionToken<string>('ROSBRIDGE_URL');
@@ -59,6 +59,24 @@ export class RoslibRosClient extends RosClient {
       const onMessage = (message: T) => subscriber.next(message);
       rosTopic.subscribe(onMessage);
       return () => rosTopic.unsubscribe(onMessage);
+    });
+  }
+
+  callService<Req, Res>(service: string, serviceType: string, request: Req): Observable<Res> {
+    return new Observable<Res>((subscriber) => {
+      // Même règle que publish : roslib mettrait l'appel en attente jusqu'à la reconnexion.
+      if (!this.ros.isConnected) {
+        subscriber.error(new RosNotConnectedError());
+        return;
+      }
+      new Service<Req, Res>({ ros: this.ros, name: service, serviceType }).callService(
+        request,
+        (response) => {
+          subscriber.next(response);
+          subscriber.complete();
+        },
+        (reason) => subscriber.error(new RosServiceError(service, reason)),
+      );
     });
   }
 

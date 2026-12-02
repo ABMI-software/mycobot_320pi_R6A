@@ -9,6 +9,22 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Non publié]
 
+### Ajouté — dashboard : vues « Servos du bras » et « Scène Gazebo » (02/12)
+
+- **Vue « Servos du bras »** (`#/servos`), équivalent web de `scripts/servos_gui.py` : ON fixe les
+  servos (`power_on`), OFF les relâche (`power_off`) après une confirmation, focus sur « Annuler ».
+  L'état n'est affiché qu'après l'accusé de la Pi (« OK: moteurs allumés / relâchés »). La pose est
+  lue à l'ouverture (`get_angles`) ; tant que la Pi se tait, nouvelle tentative toutes les 5 s, et
+  ON / OFF restent désactivés.
+- **Vue « Scène Gazebo »** (`#/scene`), équivalent web de `sim_scene_panel.py` : services Trigger
+  `/real_table/randomize` et `/real_table/pick`, état lu sur `/real_table/control_state` (message,
+  position du bac, journal des étapes). Commandes bloquées pendant un mouvement et après une prise
+  jusqu'au randomize suivant ; « Hors ligne » après 10 s sans état, avec la commande de lancement.
+- `RosClient.callService` (appel de service ROS par rosbridge) et `RobotService.setServos`. Le faux
+  rosbridge répond à `power_off`, simule la scène et accepte `MOCK_ROS_PORT`.
+- Styles partagés dans `styles.scss` : `.btn-danger`, variantes de `.tag`, journal `.log`.
+  59 tests unitaires. Vérifié dans Chrome contre le faux rosbridge seulement.
+
 ### Ajouté — dashboard : envoi de la position de l'outil (02/12)
 
 - **Vue « Pilotage du bras »** (ex-« Pilotage articulaire ») : deux onglets qui partagent la

@@ -20,7 +20,8 @@ export type RobotCommand =
   | { action: 'send_coords'; coords: number[]; speed: number; mode: 0 | 1 }
   | { action: 'get_angles' }
   | { action: 'get_coords' }
-  | { action: 'power_on' };
+  | { action: 'power_on' }
+  | { action: 'power_off' };
 
 export type FeedbackLevel = 'ok' | 'error' | 'info';
 
@@ -53,6 +54,17 @@ export class RobotReplyError extends Error {
     this.name = 'RobotReplyError';
   }
 }
+
+/** Aucune réponse de la Pi dans le délai : bridge_tour arrêté, Pi éteinte ou injoignable. */
+export class RobotSilentError extends RobotReplyError {
+  constructor() {
+    super("La Pi n'a pas répondu. bridge_tour et la Pi sont-ils lancés ?");
+    this.name = 'RobotSilentError';
+  }
+}
+
+/** Accusés de power_on et power_off, identiques dans bridge_pi_simple.py et gripper_bridge.py. */
+const SERVO_REPLIES = { on: /^OK:\s*moteurs allumés/i, off: /^OK:\s*moteurs relâchés/i } as const;
 
 /** Préfixe d'une réponse de lecture : « ANGLES: [...] » (get_angles) ou « COORDS: [...] » (get_coords). */
 export type ReadingLabel = 'ANGLES' | 'COORDS';
@@ -152,6 +164,23 @@ export class RobotService {
     this.send({ action: 'power_on' });
   }
 
+  /**
+   * Fixe (power_on) ou relâche (power_off) les servos des six axes, puis attend l'accusé de la Pi.
+   * Relâchés, les servos ne tiennent plus le bras : il tombe s'il n'est pas tenu.
+   * Émet le texte de l'accusé, par exemple « OK: moteurs relâchés ».
+   */
+  setServos(locked: boolean, timeoutMs = 3000): Observable<string> {
+    const expected = SERVO_REPLIES[locked ? 'on' : 'off'];
+    return this.request({ action: locked ? 'power_on' : 'power_off' }, (text) => expected.test(text), timeoutMs).pipe(
+      map((text) => {
+        if (feedbackLevel(text) === 'error') {
+          throw new RobotReplyError(`La Pi a refusé la commande : ${text}`);
+        }
+        return text;
+      }),
+    );
+  }
+
   /** Lit la position actuelle des 6 axes, en degrés (action get_angles). */
   readAngles(timeoutMs = 3000): Observable<number[]> {
     return this.read({ action: 'get_angles' }, 'ANGLES', timeoutMs);
@@ -162,26 +191,27 @@ export class RobotService {
     return this.read({ action: 'get_coords' }, 'COORDS', timeoutMs);
   }
 
-  /**
-   * Envoie une demande de lecture et attend la réponse « ANGLES: » ou « COORDS: ».
-   * Les réponses de la Pi n'ont pas d'identifiant : on retient la première réponse du bon type,
-   * ou la première erreur, qui suit la demande. Échoue si rien n'arrive dans le délai.
-   */
+  /** Envoie une demande de lecture et extrait les valeurs de la réponse « ANGLES: » ou « COORDS: ». */
   private read(command: RobotCommand, label: ReadingLabel, timeoutMs: number): Observable<number[]> {
-    return new Observable<number[]>((subscriber) => {
+    return this.request(command, (text) => text.toUpperCase().startsWith(`${label}:`), timeoutMs).pipe(
+      map((text) => parseReading(label, text)),
+    );
+  }
+
+  /**
+   * Envoie une commande et émet le texte de sa réponse.
+   * Les réponses de la Pi n'ont pas d'identifiant : on retient la première réponse attendue,
+   * ou la première erreur, qui suit l'envoi. Échoue avec RobotSilentError si rien n'arrive dans le délai.
+   */
+  private request(command: RobotCommand, isReply: (text: string) => boolean, timeoutMs: number): Observable<string> {
+    return new Observable<string>((subscriber) => {
       // Écouter avant d'envoyer, pour ne pas rater une réponse rapide.
       const reply = this.feedback$
         .pipe(
-          filter(({ text, level }) => text.toUpperCase().startsWith(`${label}:`) || level === 'error'),
+          filter(({ text, level }) => isReply(text) || level === 'error'),
           take(1),
-          timeout({
-            first: timeoutMs,
-            with: () =>
-              throwError(
-                () => new RobotReplyError("La Pi n'a pas répondu. bridge_tour et la Pi sont-ils lancés ?"),
-              ),
-          }),
-          map(({ text }) => parseReading(label, text)),
+          timeout({ first: timeoutMs, with: () => throwError(() => new RobotSilentError()) }),
+          map(({ text }) => text),
         )
         .subscribe(subscriber);
       try {

@@ -137,16 +137,6 @@
   font-size: 0.85rem;
 }
 
-.is-loading app-icon {
-  animation: spin 0.9s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 // -----------------------------------------------------------------------------
 // Axes
 // -----------------------------------------------------------------------------
@@ -391,81 +381,6 @@
 
   .wide {
     grid-column: 1 / -1;
-  }
-}
-
-// -----------------------------------------------------------------------------
-// Journal
-// -----------------------------------------------------------------------------
-
-.log {
-  display: grid;
-  gap: 2px;
-  max-height: 300px;
-  margin: 0;
-  padding: 8px;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.log-entry {
-  --tone: var(--info);
-  display: grid;
-  grid-template-columns: 8px auto minmax(0, 1fr);
-  align-items: baseline;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: var(--r-sm);
-  font-size: 0.8rem;
-  animation: view-in 0.25s var(--ease-out) both;
-  transition: background var(--dur) var(--ease-out);
-
-  &[data-level='ok'] {
-    --tone: var(--ok);
-  }
-
-  &[data-level='error'] {
-    --tone: var(--danger);
-  }
-
-  &:hover {
-    background: var(--hover);
-  }
-}
-
-.log-dot {
-  align-self: center;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--tone);
-  box-shadow: 0 0 8px var(--tone);
-}
-
-.log-time {
-  color: var(--text-3);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-}
-
-.log-text {
-  color: var(--text-2);
-  font-family: var(--font-mono);
-  overflow-wrap: anywhere;
-}
-
-.log-empty {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 24px 12px;
-  color: var(--text-3);
-  font-size: 0.85rem;
-  text-align: center;
-
-  app-icon {
-    font-size: 1.5rem;
-    opacity: 0.6;
   }
 }
 

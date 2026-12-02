@@ -26,6 +26,12 @@ const ICONS = {
   'chevron-right': ['M9 6l6 6-6 6'],
   activity: ['M3 12h4l3-8 4 16 3-8h4'],
   gauge: ['M4.2 18a9 9 0 1 1 15.6 0', 'M12 13.5l3.5-4'],
+  power: ['M12 3v8', 'M17.66 6.34a8 8 0 1 1-11.32 0'],
+  lock: ['M7 11V8a5 5 0 0 1 10 0v3', 'M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z'],
+  unlock: ['M7 11V8a5 5 0 0 1 9.6-1.9', 'M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z'],
+  shuffle: ['M16 3h5v5', 'M4 20 21 3', 'M21 16v5h-5', 'M15 15l6 6', 'M4 4l5 5'],
+  play: ['M7 4.5 19 12 7 19.5z'],
+  cube: ['M12 2.5 20.5 7v10L12 21.5 3.5 17V7z', 'M3.5 7 12 11.5 20.5 7', 'M12 11.5v10'],
 } satisfies Record<string, readonly string[]>;
 
 export type IconName = keyof typeof ICONS;

@@ -19,23 +19,33 @@ npm test             # tests unitaires (Vitest)
 
 Node 20.19+ ou 22.12+ requis.
 
+Le faux rosbridge imite aussi la scène Gazebo de `sim_scene_control` (`/real_table/*`). Si le port
+9090 est déjà pris, le lancer sur un autre port et l'indiquer à l'interface :
+`MOCK_ROS_PORT=9091 npm run mock:ros` (PowerShell : `$env:MOCK_ROS_PORT=9091; npm run mock:ros`),
+puis `http://localhost:4200/?ros=ws://localhost:9091`.
+
 ## Organisation du code
 
 ```
 src/app/
   core/
     ros/                     Connexion à ROS, sans rien de spécifique au robot
-      ros-client.ts            Contrat RosClient (publish, subscribe, status)
+      ros-client.ts            Contrat RosClient (publish, subscribe, callService, status)
       roslib-ros-client.ts     Implémentation réelle : une seule connexion, reconnexion auto
       provide-ros.ts           Enregistrement dans l'injection de dépendances + URL rosbridge
       testing/fake-ros-client.ts   Faux RosClient pour les tests
     robot/                   Ce qui est propre au MyCobot
       robot.config.ts          Topics, butées articulaires, vitesse
-      robot.service.ts         Commandes (sendAngles, sendCoords, goHome, goZero, powerOn, readAngles, readCoords) : seul endroit qui écrit du JSON pour la Pi
+      robot.service.ts         Commandes (sendAngles, sendCoords, goHome, goZero, powerOn, setServos, readAngles, readCoords) : seul endroit qui écrit du JSON pour la Pi
+    sim-scene/               Scène Gazebo « cube et bac rouges » (nœud sim_scene_control)
+      sim-scene.config.ts      Topic d'état, services Trigger, délais, commande de lancement
+      sim-scene.service.ts     État de la scène, journal, randomize / pick (fourni par la vue)
   views/
     views.ts                 REGISTRE DES VUES : menu, routes et accueil sont générés ici
     home/                    Accueil (une carte par vue)
+    servos/                  Servos du bras : fixer (ON) / relâcher (OFF), liaison avec la Pi (remplace scripts/servos_gui.py)
     joint-control/           Pilotage du bras : onglet angles des 6 axes, onglet position de l'outil (X Y Z RX RY RZ)
+    sim-scene/               Scène Gazebo : randomiser le cube et le bac, lancer la prise (remplace sim_scene_panel.py)
   shared/                  Composants réutilisables : icon (SVG), status-pill, toaster (notifications)
   app.*                    Coque : barre latérale, barre du haut, bandeau hors ligne, notifications
 tools/mock-rosbridge.mjs     Faux rosbridge pour le développement
@@ -61,8 +71,9 @@ Le menu, la route `#/ma-vue` et la carte de l'accueil apparaissent automatiqueme
 
 ## Règles communes
 
-- **Une vue n'utilise jamais `roslib` directement.** Elle passe par `RobotService` (commandes robot)
-  ou par `RosClient` (autres topics, par exemple `/joint_states` ou une caméra).
+- **Une vue n'utilise jamais `roslib` directement.** Elle passe par `RobotService` (commandes robot),
+  par un service de domaine comme `SimSceneService`, ou par `RosClient` (autres topics et services,
+  par exemple `/joint_states` ou une caméra).
 - **Une nouvelle commande robot** : ajouter son type dans `RobotCommand`, puis une méthode publique
   dans `RobotService`, avec sa validation et son test dans `robot.service.spec.ts`.
 - **Valider avant d'envoyer.** Une commande invalide lève une erreur et n'est jamais publiée.
@@ -78,8 +89,10 @@ Le menu, la route `#/ma-vue` et la carte de l'accueil apparaissent automatiqueme
     `--danger`, `--joint-1` à `--joint-6`…), jamais de valeur en dur dans un composant.
   - En-tête de vue : `<header class="page-head">` avec `.eyebrow`, `h1` et `.lead`.
   - Bloc de contenu : `<section class="card">` + `.card-head` / `.card-title` / `.card-body`.
-  - Boutons : `.btn` + `.btn-primary` (action principale, verte), `.btn-secondary`,
-    `.btn-ghost` ou `.btn-icon`. Étiquettes : `.tag`. Erreurs : `.alert`.
+  - Boutons : `.btn` + `.btn-primary` (action principale, verte), `.btn-danger` (action qui lâche
+    le bras, toujours après confirmation), `.btn-secondary`, `.btn-ghost` ou `.btn-icon` ;
+    `.is-loading` fait tourner l'icône pendant une requête. Étiquettes : `.tag` (+ `.tag-ok`,
+    `.tag-info`, `.tag-warn`, `.tag-danger`, `.tag-accent`). Erreurs : `.alert`. Journal horodaté : `.log`.
   - Curseurs : stylés globalement ; poser `--range-color`, `--z` et `--v` sur un parent pour la
     couleur et le remplissage de la piste (voir la vue de pilotage).
   - Icônes : `<app-icon name="…" />` (SVG, `shared/icon/icon.ts`), pas d'emoji : leur rendu
@@ -110,6 +123,11 @@ ros2 topic echo /to_robot std_msgs/msg/String          # autre terminal
    `ros2 topic pub --once /from_robot std_msgs/msg/String "{data: 'COORDS: [153.2, -64.1, 251.0, -179.9, 0.3, -90.0]'}"`.
    Modifier Z → « Envoyer la position » : `topic echo` affiche
    `{"action":"send_coords","coords":[...],"speed":20,"mode":1}` (`mode` 1 = linéaire, 0 = angulaire).
+5. Servos du bras : à l'ouverture, `topic echo` affiche `{"action":"get_angles"}` ; sans réponse, la
+   Pi est « muette » et la vue réessaie toutes les 5 s. Simuler la réponse
+   (`"{data: 'ANGLES: [0.0, 8.0, -127.0, 40.0, 0.0, 0.0]'}"`) : ON et OFF s'activent. ON publie
+   `{"action":"power_on"}` ; OFF ouvre une confirmation, puis publie `{"action":"power_off"}`.
+   L'état affiché ne change qu'à l'accusé : `"{data: 'OK: moteurs allumés'}"` ou `'OK: moteurs relâchés'`.
 
 **Étape B : avec le robot.** Lancer `scripts/real_robot_preflight.sh`, puis `bridge_tour` comme
 d'habitude. Garder l'arrêt d'urgence physique à portée de main et rester à vitesse 20.
@@ -124,6 +142,22 @@ En position cartésienne, l'envoi reste bloqué tant que la position n'a pas ét
 axe de quelques millimètres, puis **relire la position** : `send_coords` répond `OK` même quand le bras
 manque sa cible (247,8 mm d'erreur mesurés le 20/08/2026, blocage de cardan près de RY = −80°, voir
 `CLAUDE.md` § « Commande cartésienne »).
+
+**Servos du bras : OFF relâche tous les servos, le bras tombe sous son poids.** Le tenir avant de
+confirmer, comme avec `scripts/servos_gui.py`. La Pi ne renvoie pas l'état des servos : la vue affiche
+le dernier ordre accusé, « État inconnu » tant qu'aucun ordre n'a été donné depuis son ouverture.
+
+**Scène Gazebo, sans robot.** Sur la tour :
+
+```bash
+ros2 launch rosbridge_server rosbridge_websocket_launch.xml
+ros2 launch mycobot_gateway real_table.launch.py demo:=false panel:=false   # autre terminal
+```
+
+`demo:=false` évite une prise automatique au lancement, `panel:=false` le panneau Tkinter en double.
+La vue passe à « Prête » dès le premier état de `sim_scene_control` (publié chaque seconde).
+« Randomiser cube + bac », puis « Lancer la prise » ; après une prise, il faut randomiser à nouveau.
+Sans état pendant 10 s, la vue repasse « Hors ligne » et affiche la commande de lancement.
 
 ## Ouvrir l'interface sur la tour ou une tablette
 
@@ -144,5 +178,9 @@ Pour forcer une autre adresse : `http://localhost:4200/?ros=ws://10.10.0.115:909
   l'exposer dans la barre du haut.
 - **Butées articulaires et limites cartésiennes** (`robot.config.ts`) : valeurs de la documentation
   Elephant Robotics et de pymycobot, absentes du dépôt. À confirmer sur le robot.
-- **Actions de la Pi non exposées, volontairement** : `power_off`, `emergency_stop` et la commande
-  texte `stop` relâchent les moteurs, le bras tombe. Pince et pro gripper : aucune pince n'est montée.
+- **Actions de la Pi non exposées, volontairement** : `emergency_stop` et la commande texte `stop`
+  relâchent les moteurs, le bras tombe. `power_off`, qui fait la même chose, n'est proposé que dans
+  « Servos du bras », derrière une confirmation. Pince et pro gripper : aucune pince n'est montée.
+- **Scène Gazebo** : seule la scène `real_table` (cube et bac rouges) a son écran. Le panneau du
+  tri (`tri_scene_panel.py`) lance des programmes sur la tour : il faudrait d'abord un nœud ROS qui
+  le fasse. Les étapes de la prise jouées par le faux rosbridge sont inventées.

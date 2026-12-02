@@ -1,0 +1,210 @@
+<header class="page-head">
+  <p class="eyebrow">Mise en route</p>
+  <h1>Servos du bras</h1>
+  <p class="lead">
+    Relâchez les servos pour placer le bras à la main, fixez-le dans sa nouvelle position, puis pilotez-le.
+  </p>
+</header>
+
+<div class="layout">
+  <!-- Fixer / relâcher -->
+  <section class="card" aria-labelledby="servos-title">
+    <header class="card-head">
+      <h2 id="servos-title" class="card-title">Servos</h2>
+      @switch (servos()) {
+        @case ('locked') {
+          <span class="tag tag-ok"><app-icon name="lock" />Fixés</span>
+        }
+        @case ('released') {
+          <span class="tag tag-danger"><app-icon name="unlock" />Relâchés</span>
+        }
+        @default {
+          <span class="tag" title="La Pi ne renvoie pas l'état des servos : il est connu après un premier ordre.">
+            État inconnu
+          </span>
+        }
+      }
+    </header>
+
+    <div class="card-body servos">
+      <div class="switches" role="group" aria-label="Servos du bras">
+        <div class="switch" data-tone="lock" [class.is-current]="servos() === 'locked'">
+          <button
+            type="button"
+            class="round"
+            [class.is-loading]="pending() === 'locked'"
+            [disabled]="!canCommand()"
+            [attr.aria-pressed]="servos() === 'locked'"
+            (click)="lock()"
+          >
+            <app-icon [name]="pending() === 'locked' ? 'refresh' : 'lock'" />
+            <span class="round-label">ON</span>
+          </button>
+          <strong class="switch-title">Fixer</strong>
+          <span class="switch-text">Les servos tiennent le bras dans sa pose.</span>
+        </div>
+
+        <div class="switch" data-tone="release" [class.is-current]="servos() === 'released'">
+          <button
+            type="button"
+            class="round"
+            [class.is-loading]="pending() === 'released'"
+            [disabled]="!canCommand() || confirmingRelease()"
+            [attr.aria-pressed]="servos() === 'released'"
+            (click)="askRelease()"
+          >
+            <app-icon [name]="pending() === 'released' ? 'refresh' : 'unlock'" />
+            <span class="round-label">OFF</span>
+          </button>
+          <strong class="switch-title">Relâcher</strong>
+          <span class="switch-text">Le bras devient mou : on le place à la main.</span>
+        </div>
+      </div>
+
+      @if (confirmingRelease()) {
+        <div class="confirm" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+          <span class="confirm-icon"><app-icon name="alert" /></span>
+          <div class="confirm-body">
+            <p id="confirm-title" class="confirm-title">Tenez le bras avant de confirmer</p>
+            <p id="confirm-text" class="confirm-text">
+              Relâchés, les servos ne le retiennent plus : il tombe sous son propre poids.
+            </p>
+          </div>
+          <div class="confirm-actions">
+            <button #cancelButton type="button" class="btn btn-ghost" (click)="cancelRelease()">Annuler</button>
+            <button type="button" class="btn btn-danger" (click)="release()">
+              <app-icon name="unlock" />Relâcher maintenant
+            </button>
+          </div>
+        </div>
+      } @else {
+        <p class="warning">
+          <app-icon name="alert" />
+          <span><strong>OFF</strong> : le bras devient mou. Tenez-le avant de cliquer.</span>
+        </p>
+      }
+
+      @if (servosAt(); as at) {
+        <p class="last-order">
+          Dernier ordre accusé par la Pi à <time>{{ at | date: 'HH:mm:ss' }}</time>.
+        </p>
+      }
+
+      @if (error(); as message) {
+        <div class="alert" role="alert">
+          <app-icon name="alert" />
+          <span>{{ message }}</span>
+        </div>
+      }
+    </div>
+  </section>
+
+  <aside class="side">
+    <!-- Liaison avec la Pi -->
+    <section class="card" aria-labelledby="link-title">
+      <header class="card-head">
+        <h2 id="link-title" class="card-title">Liaison avec la Pi</h2>
+        @switch (link()) {
+          @case ('ok') {
+            <span class="tag tag-ok">Répond</span>
+          }
+          @case ('silent') {
+            <span class="tag tag-warn">Muette</span>
+          }
+          @case ('error') {
+            <span class="tag tag-danger">Erreur</span>
+          }
+          @default {
+            <span class="tag">{{ probing() ? 'Vérification…' : 'Inconnue' }}</span>
+          }
+        }
+      </header>
+
+      <div class="card-body link">
+        <div class="link-status" [attr.data-link]="link()" role="status">
+          @switch (link()) {
+            @case ('ok') {
+              <app-icon name="check" />
+              <p>La Pi répond via <code>bridge_tour</code>. Les commandes sont disponibles.</p>
+            }
+            @case ('silent') {
+              <app-icon name="refresh" class="spinning" />
+              <p>
+                La Pi ne répond pas. Nouvelle tentative toutes les {{ retrySeconds }} s.
+                <span class="hint">Lancez <code>bridge_tour</code> sur la tour et le bridge sur la Pi.</span>
+              </p>
+            }
+            @case ('error') {
+              <app-icon name="alert" />
+              <p>{{ linkError() }}</p>
+            }
+            @default {
+              <app-icon name="activity" />
+              <p>{{ robot.connected() ? 'Lecture de la pose en cours…' : 'En attente de rosbridge.' }}</p>
+            }
+          }
+        </div>
+
+        <div class="pose">
+          <div class="pose-head">
+            <span class="eyebrow">Pose du bras</span>
+            @if (poseAt(); as at) {
+              <span class="pose-time">lue à {{ at | date: 'HH:mm:ss' }}</span>
+            }
+          </div>
+          <ul class="pose-grid" aria-label="Angles des six axes">
+            @for (row of poseRows(); track row.name) {
+              <li class="pose-cell" [style.--joint]="row.color" [title]="row.label">
+                <span class="pose-name">{{ row.name }}</span>
+                <span class="pose-value mono">{{ row.value }}</span>
+              </li>
+            }
+          </ul>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-secondary btn-block"
+          [class.is-loading]="probing()"
+          [disabled]="!robot.connected() || probing()"
+          (click)="probe()"
+        >
+          <app-icon name="refresh" />Relire la pose
+        </button>
+      </div>
+    </section>
+
+    <!-- Déroulé d'une séance -->
+    <section class="card" aria-labelledby="steps-title">
+      <header class="card-head">
+        <h2 id="steps-title" class="card-title">Déroulé d'une séance</h2>
+      </header>
+      <ol class="steps">
+        <li class="step" [class.is-done]="step() > 1" [class.is-current]="step() === 1">
+          <span class="step-mark">@if (step() > 1) { <app-icon name="check" /> } @else { 1 }</span>
+          <span class="step-text">
+            <strong>Relâcher</strong>
+            <span>OFF, puis placer le bras à la main.</span>
+          </span>
+        </li>
+        <li class="step" [class.is-done]="step() > 2" [class.is-current]="step() === 2">
+          <span class="step-mark">@if (step() > 2) { <app-icon name="check" /> } @else { 2 }</span>
+          <span class="step-text">
+            <strong>Fixer</strong>
+            <span>ON : le bras garde la pose choisie.</span>
+          </span>
+        </li>
+        <li class="step" [class.is-current]="step() === 3">
+          <span class="step-mark">3</span>
+          <span class="step-text">
+            <strong>Piloter</strong>
+            <span>Régler les axes depuis la vue de pilotage.</span>
+          </span>
+          <a class="btn btn-ghost step-link" routerLink="/joints">
+            Ouvrir<app-icon name="arrow-right" />
+          </a>
+        </li>
+      </ol>
+    </section>
+  </aside>
+</div>

@@ -1,0 +1,162 @@
+<header class="page-head">
+  <p class="eyebrow">Simulation Gazebo</p>
+  <h1>Cube et bac rouges</h1>
+  <p class="lead">
+    Placez le cube et le bac à de nouvelles positions accessibles au bras, puis lancez une prise guidée par les
+    caméras simulées.
+  </p>
+</header>
+
+<div class="layout">
+  <!-- Commandes de la scène -->
+  <section class="card" aria-labelledby="scene-title">
+    <header class="card-head">
+      <h2 id="scene-title" class="card-title">Scène real_table</h2>
+      <span [class]="'tag ' + phaseInfo().tag">{{ phaseInfo().label }}</span>
+    </header>
+
+    <div class="status" [attr.data-phase]="phase()" role="status" aria-live="polite">
+      <span class="status-icon" [class.is-loading]="phase() === 'busy'">
+        <app-icon [name]="phaseInfo().icon" />
+      </span>
+      <div class="status-body">
+        <p class="status-text">{{ headline() }}</p>
+        <p class="status-meta">
+          @switch (phase()) {
+            @case ('waiting') {
+              @if (scene.updatedAt(); as at) {
+                Dernier état reçu à {{ at | date: 'HH:mm:ss' }}, rien depuis plus de {{ staleSeconds }} s.
+              } @else {
+                Aucun état reçu de <code>sim_scene_control</code>.
+              }
+            }
+            @case ('busy') {
+              Mouvement en cours : les commandes reviennent à la fin.
+            }
+            @default {
+              Mis à jour à {{ scene.updatedAt() | date: 'HH:mm:ss' }}.
+            }
+          }
+        </p>
+      </div>
+    </div>
+
+    <div class="card-body">
+      <ol class="actions">
+        <li class="action" [class.is-next]="nextStep() === 'randomize'">
+          <span class="action-num" aria-hidden="true">1</span>
+          <div class="action-text">
+            <strong>Randomiser</strong>
+            <span>Nouvelles positions du cube et du bac dans la zone accessible du bras.</span>
+          </div>
+          <button
+            type="button"
+            class="btn btn-secondary btn-lg"
+            [class.is-loading]="scene.pending() === 'randomize'"
+            [disabled]="!scene.ready()"
+            (click)="scene.request('randomize')"
+          >
+            <app-icon [name]="scene.pending() === 'randomize' ? 'refresh' : 'shuffle'" />Randomiser cube + bac
+          </button>
+        </li>
+
+        <li class="action" [class.is-next]="nextStep() === 'pick'">
+          <span class="action-num" aria-hidden="true">2</span>
+          <div class="action-text">
+            <strong>Lancer la prise</strong>
+            <span>Le bras repère le cube avec les caméras, le saisit et le dépose dans le bac.</span>
+          </div>
+          <button
+            type="button"
+            class="btn btn-primary btn-lg"
+            [class.is-loading]="scene.pending() === 'pick'"
+            [disabled]="!scene.canPick()"
+            (click)="scene.request('pick')"
+          >
+            <app-icon [name]="scene.pending() === 'pick' ? 'refresh' : 'play'" />Lancer la prise
+          </button>
+        </li>
+      </ol>
+
+      @if (needsRandomize()) {
+        <p class="note">
+          <app-icon name="info" />
+          <span>La scène a déjà servi : randomisez-la avant une nouvelle prise.</span>
+        </p>
+      }
+
+      @if (scene.notice(); as notice) {
+        <div class="alert" role="alert">
+          <app-icon name="alert" />
+          <span>{{ notice }}</span>
+        </div>
+      }
+    </div>
+  </section>
+
+  <aside class="side">
+    <!-- Détails -->
+    <section class="card" aria-labelledby="details-title">
+      <header class="card-head">
+        <h2 id="details-title" class="card-title">Détails</h2>
+      </header>
+      <div class="card-body">
+        <dl class="facts">
+          <div class="fact">
+            <dt>Contrôleur</dt>
+            <dd>
+              <code>sim_scene_control</code>
+              <span class="tag" [class.tag-ok]="scene.live()" [class.tag-warn]="!scene.live()">
+                {{ scene.live() ? 'actif' : 'muet' }}
+              </span>
+            </dd>
+          </div>
+          <div class="fact">
+            <dt>Bac rouge</dt>
+            <dd class="mono">
+              @if (scene.state()?.bin; as bin) {
+                x {{ bin.x | number: '1.3-3' }} m · y {{ bin.y | number: '1.3-3' }} m
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+          <div class="fact">
+            <dt>Monde</dt>
+            <dd><span><code>real_table</code>, réplique du banc réel</span></dd>
+          </div>
+        </dl>
+
+        @if (!scene.live()) {
+          <div class="launch">
+            <span class="eyebrow">Lancer la simulation sur la tour</span>
+            <code class="launch-command">{{ launchCommand }}</code>
+            <span class="launch-hint">rosbridge doit tourner aussi.</span>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- Journal -->
+    <section class="card" aria-labelledby="history-title">
+      <header class="card-head">
+        <h2 id="history-title" class="card-title">Journal de la scène</h2>
+        <span class="tag">{{ scene.history().length }}</span>
+      </header>
+      <ol class="log">
+        @for (event of scene.history(); track event.id) {
+          <li class="log-entry" [attr.data-level]="event.level">
+            <span class="log-dot" aria-hidden="true"></span>
+            <time class="log-time">{{ event.at | date: 'HH:mm:ss' }}</time>
+            <span class="log-text">{{ event.text }}</span>
+          </li>
+        } @empty {
+          <li class="log-empty">
+            <app-icon name="cube" />
+            Les étapes de la simulation s'afficheront ici.
+          </li>
+        }
+      </ol>
+    </section>
+  </aside>
+</div>
