@@ -1,108 +1,147 @@
 <header class="page-head">
   <p class="eyebrow">Pilotage</p>
-  <h1>Pilotage articulaire</h1>
-  <p class="lead">Réglez les six axes, vérifiez les modifications, puis envoyez la pose au robot.</p>
+  <h1>Pilotage du bras</h1>
+  <p class="lead">
+    Réglez les angles des six axes ou la position de l'outil, vérifiez les modifications, puis envoyez-les au robot.
+  </p>
 </header>
 
 <div class="layout">
-  <!-- Axes -->
-  <section class="card" aria-labelledby="joints-title">
+  <!-- Réglage : angles ou position de l'outil -->
+  <section class="card" [attr.aria-labelledby]="'tab-' + target()">
     <header class="card-head">
-      <h2 id="joints-title" class="card-title">Angles des axes</h2>
-      <span class="keys-hint">Maj + clic sur − / + : pas de 10°</span>
+      <div class="targets" role="tablist" aria-label="Grandeur pilotée">
+        <button
+          id="tab-angles"
+          type="button"
+          role="tab"
+          class="target"
+          [class.active]="target() === 'angles'"
+          [attr.aria-selected]="target() === 'angles'"
+          (click)="selectTarget('angles')"
+        >
+          <app-icon name="arm" />Angles des axes
+        </button>
+        <button
+          id="tab-coords"
+          type="button"
+          role="tab"
+          class="target"
+          [class.active]="target() === 'coords'"
+          [attr.aria-selected]="target() === 'coords'"
+          (click)="selectTarget('coords')"
+        >
+          <app-icon name="target" />Position de l'outil
+        </button>
+      </div>
+      <span class="keys-hint">Maj + clic sur − / + : pas de {{ target() === 'angles' ? '10°' : '10 mm ou 10°' }}</span>
     </header>
 
-    <!-- Les curseurs ne suivent pas le bras en direct : lire sa pose avant d'envoyer. -->
-    <div class="sync" [class.is-synced]="poseReadAt()">
-      <app-icon [name]="poseReadAt() ? 'check' : 'alert'" />
-      <p class="sync-text">
-        @if (poseReadAt(); as readAt) {
-          Curseurs alignés sur la pose du robot, lue à {{ readAt | date: 'HH:mm:ss' }}.
-        } @else {
-          Les curseurs ne suivent pas le bras : lisez sa pose avant d'envoyer.
-        }
-      </p>
-      <button
-        type="button"
-        class="btn btn-secondary"
-        [class.is-loading]="reading()"
-        [disabled]="!robot.connected() || reading()"
-        (click)="readPose()"
-      >
-        <app-icon name="refresh" />Lire la pose actuelle
-      </button>
-    </div>
-
-    <div class="joints">
-      @for (row of rows(); track row.joint.name) {
-        <!-- Couleur de l'axe (--joint-N) et position du remplissage (--z : zéro, --v : valeur). -->
-        <div
-          class="joint"
-          [class.is-changed]="row.changed"
-          [style.--range-color]="'var(--joint-' + (row.index + 1) + ')'"
-          [style.--z]="row.zero"
-          [style.--v]="row.value"
+    <div role="tabpanel">
+      <!-- Les valeurs ne suivent pas le bras en direct : lire sa pose avant d'envoyer. -->
+      <div class="sync" [class.is-synced]="draft().readAt()">
+        <app-icon [name]="draft().readAt() ? 'check' : 'alert'" />
+        <p class="sync-text">
+          @if (draft().readAt(); as readAt) {
+            {{ target() === 'angles' ? 'Curseurs alignés sur la pose du robot' : "Champs alignés sur la position réelle de l'outil" }},
+            lue à {{ readAt | date: 'HH:mm:ss' }}.
+          } @else if (needsReading()) {
+            Lisez la position de l'outil : les champs partent de la position réelle du bras.
+          } @else if (target() === 'angles') {
+            Les curseurs ne suivent pas le bras : lisez sa pose avant d'envoyer.
+          } @else {
+            Le bras a bougé depuis la dernière lecture : relisez sa position avant d'envoyer.
+          }
+        </p>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          [class.is-loading]="reading()"
+          [disabled]="!robot.connected() || reading()"
+          (click)="readPose()"
         >
-          <div class="joint-id">
-            <span class="joint-chip">{{ row.joint.name }}</span>
-            <span class="joint-meta">
-              <span class="joint-label">{{ row.joint.label }}</span>
-              @if (row.changed) {
-                <span class="joint-changed">Modifié</span>
-              } @else {
-                <span class="joint-limits mono">{{ row.joint.min }}° … {{ row.joint.max }}°</span>
-              }
-            </span>
-          </div>
+          <app-icon name="refresh" />{{ target() === 'angles' ? 'Lire la pose actuelle' : 'Lire la position actuelle' }}
+        </button>
+      </div>
 
-          <div class="joint-track">
-            <!-- min et max avant value : sinon le navigateur ramène la valeur dans [0, 100]. -->
-            <input
-              #slider
-              type="range"
-              step="1"
-              [min]="row.joint.min"
-              [max]="row.joint.max"
-              [value]="row.angle"
-              (input)="setAngle(row.index, slider.valueAsNumber)"
-              [attr.aria-label]="row.joint.name + ', curseur en degrés'"
-            />
-            <span class="zero-mark" aria-hidden="true">0°</span>
-          </div>
+      @if (needsReading()) {
+        <div class="placeholder">
+          <app-icon name="target" />
+          <p>X, Y, Z en millimètres, puis RX, RY, RZ en degrés, dans le repère de la base.</p>
+        </div>
+      } @else {
+        <div class="axes" [class.is-coords]="target() === 'coords'">
+          @for (row of draft().rows(); track row.axis.name) {
+            <!-- Couleur de l'axe et position du remplissage (--z : zéro, --v : valeur). -->
+            <div
+              class="axis"
+              [class.is-changed]="row.changed"
+              [style.--range-color]="row.color"
+              [style.--z]="row.zero"
+              [style.--v]="row.fill"
+            >
+              <div class="axis-id">
+                <span class="axis-chip">{{ row.axis.name }}</span>
+                <span class="axis-meta">
+                  <span class="axis-label">{{ row.axis.label }}</span>
+                  @if (row.changed) {
+                    <span class="axis-changed">Modifié</span>
+                  } @else {
+                    <span class="axis-limits mono">{{ row.limits }}</span>
+                  }
+                </span>
+              </div>
 
-          <div class="joint-input">
-            <button
-              type="button"
-              class="btn btn-icon"
-              title="−1° (Maj : −10°)"
-              [attr.aria-label]="'Diminuer ' + row.joint.name"
-              (click)="nudge(row.index, -1, $event)"
-            >
-              <app-icon name="minus" />
-            </button>
-            <label class="readout">
-              <input
-                #field
-                type="number"
-                step="1"
-                [min]="row.joint.min"
-                [max]="row.joint.max"
-                [value]="row.angle"
-                (change)="setAngle(row.index, field.valueAsNumber)"
-                [attr.aria-label]="row.joint.name + ', valeur en degrés'"
-              />
-              <span class="unit" aria-hidden="true">°</span>
-            </label>
-            <button
-              type="button"
-              class="btn btn-icon"
-              title="+1° (Maj : +10°)"
-              [attr.aria-label]="'Augmenter ' + row.joint.name"
-              (click)="nudge(row.index, 1, $event)"
-            >
-              <app-icon name="plus" />
-            </button>
-          </div>
+              <div class="axis-track">
+                <!-- min et max avant value : sinon le navigateur ramène la valeur dans [0, 100]. -->
+                <input
+                  #slider
+                  type="range"
+                  step="1"
+                  [min]="row.axis.min"
+                  [max]="row.axis.max"
+                  [value]="row.value"
+                  (input)="draft().set(row.index, slider.valueAsNumber)"
+                  [attr.aria-label]="row.axis.name + ', curseur en ' + row.unitWord"
+                />
+                <span class="zero-mark" aria-hidden="true">{{ row.zeroLabel }}</span>
+              </div>
+
+              <div class="axis-input">
+                <button
+                  type="button"
+                  class="btn btn-icon"
+                  [title]="'−' + row.step + ' (Maj : −' + row.bigStep + ')'"
+                  [attr.aria-label]="'Diminuer ' + row.axis.name"
+                  (click)="draft().nudge(row.index, -1, $event.shiftKey)"
+                >
+                  <app-icon name="minus" />
+                </button>
+                <label class="readout" [class.is-mm]="row.axis.unit === 'mm'">
+                  <input
+                    #field
+                    type="number"
+                    step="1"
+                    [min]="row.axis.min"
+                    [max]="row.axis.max"
+                    [value]="row.value"
+                    (change)="draft().set(row.index, field.valueAsNumber)"
+                    [attr.aria-label]="row.axis.name + ', valeur en ' + row.unitWord"
+                  />
+                  <span class="unit" aria-hidden="true">{{ row.axis.unit }}</span>
+                </label>
+                <button
+                  type="button"
+                  class="btn btn-icon"
+                  [title]="'+' + row.step + ' (Maj : +' + row.bigStep + ')'"
+                  [attr.aria-label]="'Augmenter ' + row.axis.name"
+                  (click)="draft().nudge(row.index, 1, $event.shiftKey)"
+                >
+                  <app-icon name="plus" />
+                </button>
+              </div>
+            </div>
+          }
         </div>
       }
     </div>
@@ -113,7 +152,7 @@
     <section class="card" aria-labelledby="command-title">
       <header class="card-head">
         <h2 id="command-title" class="card-title">Commande</h2>
-        @if (changedCount(); as count) {
+        @if (draft().changedCount(); as count) {
           <span class="tag tag-accent pending">{{ count }} {{ count > 1 ? 'axes modifiés' : 'axe modifié' }}</span>
         } @else {
           <span class="tag">Aucune modification</span>
@@ -151,20 +190,71 @@
           </div>
         </div>
 
-        <button type="button" class="btn btn-primary btn-lg btn-block" [disabled]="!robot.connected()" (click)="send()">
-          <app-icon name="send" />Envoyer les angles
+        @if (target() === 'coords') {
+          <div class="trajectory">
+            <span class="eyebrow" id="trajectory-label">Trajectoire</span>
+            <div class="presets presets-2" role="group" aria-labelledby="trajectory-label">
+              <button
+                type="button"
+                class="preset"
+                title="L'outil va en ligne droite jusqu'à la cible"
+                [class.active]="coordMode() === 'linear'"
+                [attr.aria-pressed]="coordMode() === 'linear'"
+                (click)="coordMode.set('linear')"
+              >
+                Linéaire
+              </button>
+              <button
+                type="button"
+                class="preset"
+                title="Chaque axe tourne directement vers sa cible : l'outil ne suit pas une ligne droite"
+                [class.active]="coordMode() === 'angular'"
+                [attr.aria-pressed]="coordMode() === 'angular'"
+                (click)="coordMode.set('angular')"
+              >
+                Angulaire
+              </button>
+            </div>
+          </div>
+        }
+
+        <button
+          type="button"
+          class="btn btn-primary btn-lg btn-block"
+          [disabled]="!robot.connected() || needsReading()"
+          (click)="send()"
+        >
+          <app-icon name="send" />{{ target() === 'angles' ? 'Envoyer les angles' : 'Envoyer la position' }}
         </button>
 
+        @if (target() === 'coords') {
+          <p class="note">
+            <app-icon name="info" />
+            <span>
+              La Pi répond « OK » même quand le bras manque sa cible (jusqu'à 248 mm mesurés près de RY = −80°).
+              Relisez la position après le mouvement.
+            </span>
+          </p>
+        }
+
         <div class="secondary-actions">
-          <button type="button" class="btn btn-secondary home" [disabled]="!robot.connected()" (click)="goHome()">
+          <button type="button" class="btn btn-secondary wide" [disabled]="!robot.connected()" (click)="goHome()">
             <app-icon name="home" />Position home
           </button>
-          <button type="button" class="btn btn-ghost" [disabled]="!changedCount()" (click)="revert()">
+          <button
+            type="button"
+            class="btn btn-ghost"
+            [class.wide]="target() === 'coords'"
+            [disabled]="!draft().changedCount()"
+            (click)="revert()"
+          >
             <app-icon name="undo" />Annuler
           </button>
-          <button type="button" class="btn btn-ghost" (click)="zero()">
-            <app-icon name="target" />Tout à 0°
-          </button>
+          @if (target() === 'angles') {
+            <button type="button" class="btn btn-ghost" (click)="draft().zero()">
+              <app-icon name="target" />Tout à 0°
+            </button>
+          }
         </div>
 
         @if (error(); as message) {

@@ -35,7 +35,7 @@ src/app/
   views/
     views.ts                 REGISTRE DES VUES : menu, routes et accueil sont générés ici
     home/                    Accueil (une carte par vue)
-    joint-control/           Pilotage en angle des 6 axes
+    joint-control/           Pilotage du bras : onglet angles des 6 axes, onglet position de l'outil (X Y Z RX RY RZ)
   shared/                  Composants réutilisables : icon (SVG), status-pill, toaster (notifications)
   app.*                    Coque : barre latérale, barre du haut, bandeau hors ligne, notifications
 tools/mock-rosbridge.mjs     Faux rosbridge pour le développement
@@ -101,16 +101,26 @@ ros2 topic echo /to_robot std_msgs/msg/String          # autre terminal
 ```
 
 1. Ouvrir l'interface (voir ci-dessous) : le badge doit indiquer « Connecté à rosbridge ».
-2. Pilotage articulaire → régler J1 sur 10 → « Envoyer les angles ». `topic echo` doit afficher
-   `data: '{"action":"send_angles","angles":[10,0,0,0,0,0],"speed":20}'`.
+2. Pilotage du bras, onglet « Angles des axes » → régler J1 sur 10 → « Envoyer les angles ».
+   `topic echo` doit afficher `data: '{"action":"send_angles","angles":[10,0,0,0,0,0],"speed":20}'`.
 3. Simuler une réponse de la Pi ; elle doit s'afficher en bas de l'interface :
    `ros2 topic pub --once /from_robot std_msgs/msg/String "{data: 'OK: test'}"`
+4. Onglet « Position de l'outil » → « Lire la position actuelle » : `topic echo` affiche
+   `{"action":"get_coords"}`. Simuler la réponse pour remplir les champs :
+   `ros2 topic pub --once /from_robot std_msgs/msg/String "{data: 'COORDS: [153.2, -64.1, 251.0, -179.9, 0.3, -90.0]'}"`.
+   Modifier Z → « Envoyer la position » : `topic echo` affiche
+   `{"action":"send_coords","coords":[...],"speed":20,"mode":1}` (`mode` 1 = linéaire, 0 = angulaire).
 
 **Étape B : avec le robot.** Lancer `scripts/real_robot_preflight.sh`, puis `bridge_tour` comme
 d'habitude. Garder l'arrêt d'urgence physique à portée de main et rester à vitesse 20.
 Avant tout envoi, cliquer sur **« Lire la pose actuelle »** : au démarrage les curseurs sont à 0°, pas
 à la position du bras. Ensuite, ne modifier qu'un axe de quelques degrés. Le bas de l'interface doit afficher
 `OK: angles envoyés [...]`.
+
+En position cartésienne, l'envoi reste bloqué tant que la position n'a pas été lue. Ne déplacer qu'un
+axe de quelques millimètres, puis **relire la position** : `send_coords` répond `OK` même quand le bras
+manque sa cible (247,8 mm d'erreur mesurés le 20/08/2026, blocage de cardan près de RY = −80°, voir
+`CLAUDE.md` § « Commande cartésienne »).
 
 ## Ouvrir l'interface sur la tour ou une tablette
 

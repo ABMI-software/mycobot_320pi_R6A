@@ -89,6 +89,89 @@ describe('JointControl', () => {
     expect(page.querySelector('.pending')).toBeNull();
   });
 
+  describe("onglet « Position de l'outil »", () => {
+    const value = (axis: string) =>
+      page.querySelector<HTMLInputElement>(`input[aria-label="${axis}, valeur en millimètres"]`)?.value ??
+      page.querySelector<HTMLInputElement>(`input[aria-label="${axis}, valeur en degrés"]`)!.value;
+
+    /** Ouvre l'onglet et remplit les champs avec une position lue sur le robot. */
+    async function openWithReading(): Promise<void> {
+      button("Position de l'outil").click();
+      await fixture.whenStable();
+      button('Lire la position actuelle').click();
+      expect(lastCommand()).toEqual({ action: 'get_coords' });
+      ros.emit('/from_robot', { data: 'COORDS: [153.24, -64.1, 251.0, -179.9, 0.3, -90.0]' });
+      await fixture.whenStable();
+    }
+
+    function typeCoord(axis: string, amount: number): void {
+      const field =
+        page.querySelector<HTMLInputElement>(`input[aria-label="${axis}, valeur en millimètres"]`) ??
+        page.querySelector<HTMLInputElement>(`input[aria-label="${axis}, valeur en degrés"]`)!;
+      field.value = String(amount);
+      field.dispatchEvent(new Event('change'));
+    }
+
+    it("n'autorise l'envoi qu'après une première lecture de la position", async () => {
+      button("Position de l'outil").click();
+      await fixture.whenStable();
+
+      expect(button('Envoyer la position').disabled).toBe(true);
+      expect(page.querySelector('input[aria-label="X, valeur en millimètres"]')).toBeNull();
+    });
+
+    it('remplit les champs avec la position lue sur le robot', async () => {
+      await openWithReading();
+
+      expect([value('X'), value('Z'), value('RX')]).toEqual(['153.2', '251', '-179.9']);
+      expect(page.querySelector('.sync')?.textContent).toContain("Champs alignés sur la position réelle de l'outil");
+      expect(page.querySelector('.pending')).toBeNull();
+    });
+
+    it('envoie la position modifiée, en trajectoire linéaire par défaut puis angulaire', async () => {
+      await openWithReading();
+      typeCoord('Z', 200);
+      await fixture.whenStable();
+      expect(page.querySelector('.pending')?.textContent).toContain('1 axe modifié');
+
+      button('Envoyer la position').click();
+      await fixture.whenStable();
+      expect(lastCommand()).toEqual({
+        action: 'send_coords',
+        coords: [153.2, -64.1, 200, -179.9, 0.3, -90],
+        speed: 20,
+        mode: 1,
+      });
+      expect(page.querySelector('.pending')).toBeNull();
+
+      button('Angulaire').click();
+      button('Envoyer la position').click();
+      expect(lastCommand()).toMatchObject({ action: 'send_coords', mode: 0 });
+    });
+
+    it("affiche l'erreur et n'envoie rien si une coordonnée sort des limites", async () => {
+      await openWithReading();
+      const before = ros.published.length;
+      typeCoord('Z', 600);
+
+      button('Envoyer la position').click();
+      await fixture.whenStable();
+
+      expect(ros.published.length).toBe(before);
+      expect(page.querySelector('[role="alert"]')?.textContent).toContain('Z : 600 mm hors limites');
+    });
+
+    it("garde les angles réglés quand on change d'onglet", async () => {
+      typeAngle('J1', 45);
+      button("Position de l'outil").click();
+      await fixture.whenStable();
+      button('Angles des axes').click();
+      await fixture.whenStable();
+
+      expect(page.querySelector<HTMLInputElement>('input[aria-label="J1, valeur en degrés"]')!.value).toBe('45');
+    });
+  });
+
   it('désactive les commandes quand rosbridge est déconnecté', async () => {
     ros.status.set('disconnected');
     await fixture.whenStable();

@@ -23,9 +23,9 @@ export interface DashboardView {
 export const VIEWS: readonly DashboardView[] = [
   {
     path: 'joints',
-    title: 'Pilotage articulaire',
+    title: 'Pilotage du bras',
     icon: 'arm',
-    description: 'Régler les angles des six axes et les envoyer au robot.',
+    description: "Régler les angles des six axes ou la position de l'outil, puis les envoyer au robot.",
     loadComponent: () => import('./joint-control/joint-control').then((m) => m.JointControl),
   },
 ];

@@ -1,5 +1,13 @@
 # Reprise — pick adaptatif LIVE par démonstration
 
+## Dashboard : onglet « Position de l'outil » (2 décembre 2026)
+
+- Vue renommée « Pilotage du bras » : onglet angles inchangé + onglet cartésien (`send_coords`,
+  lecture `get_coords` obligatoire avant le premier envoi, trajectoire linéaire ou angulaire).
+- 31 tests ; vérifié dans Chrome contre le faux rosbridge uniquement.
+- **Reste à faire** : essai sur le robot réel. Ne bouger qu'un axe de quelques millimètres, puis
+  relire la position : `send_coords` rend `OK` même en manquant sa cible.
+
 ## Dashboard web Angular ajouté sur `feature/angular-dashboard` (20 novembre 2026)
 
 - **`dashboard/`** : interface web Angular de pilotage, par rosbridge (`/to_robot`, `/from_robot`).

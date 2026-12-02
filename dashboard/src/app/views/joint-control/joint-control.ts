@@ -1,19 +1,104 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { JOINTS, Joint, SPEED } from '../../core/robot/robot.config';
+import { COORDS, CoordAxis, CoordMode, JOINTS, SPEED } from '../../core/robot/robot.config';
 import { RobotService } from '../../core/robot/robot.service';
 import { Icon } from '../../shared/icon/icon';
 
-const zeroAngles = () => JOINTS.map(() => 0);
+/** Ce que la page règle : les angles des axes (send_angles) ou la position de l'outil (send_coords). */
+export type Target = 'angles' | 'coords';
 
-/** Position d'un angle entre les butées de l'axe, de 0 (min) à 1 (max). */
-const ratio = (joint: Joint, angle: number) =>
-  (Math.min(Math.max(angle, joint.min), joint.max) - joint.min) / (joint.max - joint.min);
+type Axis = CoordAxis;
+
+const JOINT_AXES: readonly Axis[] = JOINTS.map((joint): Axis => ({ ...joint, unit: '°' }));
+
+/** Couleurs des axes cartésiens : X rouge, Y vert, Z bleu, comme dans RViz ; chaque rotation reprend son axe. */
+const COORD_COLORS = [1, 3, 4, 1, 3, 4];
+
+const format = (value: number, unit: Axis['unit']) => (unit === '°' ? `${value}°` : `${value} mm`);
+
+/** Position d'une valeur entre les limites de l'axe, de 0 (min) à 1 (max). */
+const ratio = (axis: Axis, value: number) =>
+  (Math.min(Math.max(value, axis.min), axis.max) - axis.min) / (axis.max - axis.min);
+
+/** Six valeurs en cours de réglage, et la référence qui sert à repérer les modifications. */
+class AxisDraft {
+  readonly values = signal<number[]>([]);
+  /** Valeurs du dernier envoi réussi ou de la dernière lecture. */
+  readonly reference = signal<number[]>([]);
+  /** Heure de la dernière lecture ; null quand les valeurs ne reflètent plus le bras. */
+  readonly readAt = signal<Date | null>(null);
+  readonly everRead = signal(false);
+
+  readonly rows = computed(() => {
+    const values = this.values();
+    const reference = this.reference();
+    return this.axes.map((axis, index) => {
+      const value = values[index];
+      return {
+        axis,
+        index,
+        value,
+        color: `var(--joint-${this.colors[index]})`,
+        changed: value !== reference[index],
+        zero: ratio(axis, 0),
+        fill: ratio(axis, Number.isFinite(value) ? value : 0),
+        limits: axis.unit === '°' ? `${axis.min}° … ${axis.max}°` : `${axis.min} … ${axis.max} mm`,
+        zeroLabel: format(0, axis.unit),
+        step: format(1, axis.unit),
+        bigStep: format(10, axis.unit),
+        unitWord: axis.unit === '°' ? 'degrés' : 'millimètres',
+      };
+    });
+  });
+
+  readonly changedCount = computed(() => this.rows().filter((row) => row.changed).length);
+
+  constructor(
+    readonly axes: readonly Axis[],
+    private readonly colors: readonly number[],
+  ) {
+    this.values.set(axes.map(() => 0));
+    this.reference.set(axes.map(() => 0));
+  }
+
+  set(index: number, value: number): void {
+    this.values.update((values) => values.map((v, i) => (i === index ? value : v)));
+  }
+
+  /** Décale un axe d'une unité (10 avec Maj), sans dépasser ses limites. */
+  nudge(index: number, direction: 1 | -1, large: boolean): void {
+    const { min, max } = this.axes[index];
+    const current = this.values()[index];
+    const next = (Number.isFinite(current) ? current : 0) + direction * (large ? 10 : 1);
+    this.set(index, Math.min(Math.max(next, min), max));
+  }
+
+  revert(): void {
+    this.values.set([...this.reference()]);
+  }
+
+  zero(): void {
+    this.values.set(this.axes.map(() => 0));
+  }
+
+  /** Les valeurs lues sur le robot deviennent les valeurs affichées et la référence. */
+  load(values: number[]): void {
+    const rounded = values.map((value) => Math.round(value * 10) / 10);
+    this.values.set(rounded);
+    this.reference.set([...rounded]);
+    this.readAt.set(new Date());
+    this.everRead.set(true);
+  }
+
+  commit(): void {
+    this.reference.set([...this.values()]);
+  }
+}
 
 /**
- * Pilotage en angle : un curseur et un champ par axe, puis envoi groupé des 6 angles.
- * Les axes modifiés depuis le dernier envoi sont signalés jusqu'au prochain envoi.
+ * Pilotage du bras, en angles (un curseur par axe) ou en position cartésienne de l'outil.
+ * Les valeurs modifiées depuis le dernier envoi sont signalées jusqu'au prochain envoi.
  */
 @Component({
   selector: 'app-joint-control',
@@ -27,94 +112,72 @@ export class JointControl {
   private readonly destroyRef = inject(DestroyRef);
   protected readonly speedLimits = SPEED;
 
-  protected readonly angles = signal<number[]>(zeroAngles());
-  /** Angles du dernier envoi réussi : référence pour repérer les modifications. */
-  protected readonly sentAngles = signal<number[]>(zeroAngles());
+  protected readonly drafts: Record<Target, AxisDraft> = {
+    angles: new AxisDraft(JOINT_AXES, [1, 2, 3, 4, 5, 6]),
+    coords: new AxisDraft(COORDS, COORD_COLORS),
+  };
+  protected readonly target = signal<Target>('angles');
+  protected readonly draft = computed(() => this.drafts[this.target()]);
+
   protected readonly speed = signal<number>(SPEED.default);
+  protected readonly coordMode = signal<CoordMode>('linear');
   protected readonly error = signal<string | null>(null);
-  /** Heure de la dernière lecture de la pose réelle ; null tant que les curseurs ne la reflètent pas. */
-  protected readonly poseReadAt = signal<Date | null>(null);
   protected readonly reading = signal(false);
 
-  /** Une ligne par axe, prête pour l'affichage. */
-  protected readonly rows = computed(() => {
-    const angles = this.angles();
-    const sent = this.sentAngles();
-    return JOINTS.map((joint, index) => {
-      const angle = angles[index];
-      return {
-        joint,
-        index,
-        angle,
-        changed: angle !== sent[index],
-        zero: ratio(joint, 0),
-        value: ratio(joint, Number.isFinite(angle) ? angle : 0),
-      };
-    });
-  });
-
-  protected readonly changedCount = computed(() => this.rows().filter((row) => row.changed).length);
+  /** Une position à 0 mm n'a pas de sens : les champs cartésiens partent d'une lecture du robot. */
+  protected readonly needsReading = computed(() => this.target() === 'coords' && !this.drafts.coords.everRead());
   protected readonly speedRatio = computed(() => (this.speed() - SPEED.min) / (SPEED.max - SPEED.min));
 
-  protected setAngle(index: number, value: number): void {
-    this.angles.update((angles) => angles.map((angle, i) => (i === index ? value : angle)));
-  }
-
-  /** Décale un axe de 1° (10° avec Maj), sans dépasser ses butées. */
-  protected nudge(index: number, direction: 1 | -1, event: MouseEvent): void {
-    const { min, max } = JOINTS[index];
-    const current = this.angles()[index];
-    const next = (Number.isFinite(current) ? current : 0) + direction * (event.shiftKey ? 10 : 1);
-    this.setAngle(index, Math.min(Math.max(next, min), max));
-  }
-
-  /** Revient aux angles du dernier envoi. */
-  protected revert(): void {
-    this.angles.set([...this.sentAngles()]);
+  protected selectTarget(target: Target): void {
+    this.target.set(target);
     this.error.set(null);
   }
 
-  /** Met tous les curseurs à 0° (rien n'est envoyé). */
-  protected zero(): void {
-    this.angles.set(zeroAngles());
+  protected revert(): void {
+    this.draft().revert();
+    this.error.set(null);
   }
 
   protected send(): void {
-    const angles = this.angles();
+    const target = this.target();
+    const draft = this.drafts[target];
+    const values = draft.values();
     this.run(() => {
-      this.robot.sendAngles(angles, this.speed());
-      this.sentAngles.set([...angles]);
+      if (target === 'angles') {
+        this.robot.sendAngles(values, this.speed());
+      } else {
+        this.robot.sendCoords(values, this.speed(), this.coordMode());
+      }
+      draft.commit();
+      // Le bras bouge : l'autre jeu de valeurs ne reflète plus sa pose.
+      this.drafts[target === 'angles' ? 'coords' : 'angles'].readAt.set(null);
     });
   }
 
   protected goHome(): void {
     this.run(() => {
       this.robot.goHome();
-      // Le bras part vers home : les curseurs ne reflètent plus sa pose.
-      this.poseReadAt.set(null);
+      this.drafts.angles.readAt.set(null);
+      this.drafts.coords.readAt.set(null);
     });
   }
 
-  /** Place les curseurs sur la position réelle du bras, qui devient la référence des modifications. */
+  /** Remplit l'onglet ouvert avec la pose réelle du bras, qui devient la référence des modifications. */
   protected readPose(): void {
+    const draft = this.draft();
+    const request$ = this.target() === 'angles' ? this.robot.readAngles() : this.robot.readCoords();
     this.error.set(null);
     this.reading.set(true);
-    this.robot
-      .readAngles()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (angles) => {
-          const rounded = angles.map((angle) => Math.round(angle * 10) / 10);
-          this.angles.set(rounded);
-          this.sentAngles.set([...rounded]);
-          this.poseReadAt.set(new Date());
-          this.reading.set(false);
-        },
-        error: (e: unknown) => {
-          this.error.set(e instanceof Error ? e.message : String(e));
-          this.reading.set(false);
-        },
-      });
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (values) => {
+        draft.load(values);
+        this.reading.set(false);
+      },
+      error: (e: unknown) => {
+        this.error.set(e instanceof Error ? e.message : String(e));
+        this.reading.set(false);
+      },
+    });
   }
 
   /** Exécute une commande et affiche son erreur éventuelle (validation, coupure réseau). */

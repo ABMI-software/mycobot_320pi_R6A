@@ -9,6 +9,17 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Non publié]
 
+### Ajouté — dashboard : envoi de la position de l'outil (02/12)
+
+- **Vue « Pilotage du bras »** (ex-« Pilotage articulaire ») : deux onglets qui partagent la
+  vitesse, le journal et « Position home ». « Angles des axes » est inchangé. « Position de
+  l'outil » règle X, Y, Z (mm) et RX, RY, RZ (°) et les envoie par `send_coords`, en trajectoire
+  linéaire (`mode` 1, défaut) ou angulaire (`mode` 0).
+- Les champs cartésiens partent de la position lue (`get_coords`) : l'envoi est bloqué avant une
+  première lecture. Après un envoi dans un onglet, l'autre est signalé comme désynchronisé.
+- Un avertissement sous le bouton rappelle que `send_coords` répond `OK` même quand le bras manque
+  sa cible (mesuré le 20/08/2026). 31 tests unitaires. Vérifié contre le faux rosbridge seulement.
+
 ### Ajouté — dashboard web Angular de pilotage du robot (20/11)
 
 - **`dashboard/`** : interface web centrale (Angular 21), reliée à ROS 2 par le WebSocket de
