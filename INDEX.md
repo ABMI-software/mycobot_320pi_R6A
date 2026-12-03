@@ -152,6 +152,7 @@ position du socle (test de décalage : 0 %). Voir [CLAUDE.md § DREAM — Septem
 | [docs/TEST_COMPLET.md](docs/TEST_COMPLET.md) | Procédure de test complète (legacy) |
 | [docs/TEST_ROBOT_PROCEDURE.md](docs/TEST_ROBOT_PROCEDURE.md) | Procédure détaillée robot (legacy) |
 | [docs/SESSION_TEST.md](docs/SESSION_TEST.md) | Session de test du bridge, configuration réseau |
+| [docs/PROTOCOLE_CAMPAGNE_KPI_LOT21.md](docs/PROTOCOLE_CAMPAGNE_KPI_LOT21.md) | **Campagne KPI LOT 2.1 (projet, 03/12)** : 105 cycles pick-and-place réels, 5 objets × 3 positions, définitions du succès et de la détection, seuils avec intervalle de Wilson, traçabilité ; 3 points à trancher |
 | [docs/PROTOCOLE_REEL.md](docs/PROTOCOLE_REEL.md) | **Protocole réel YOLO + DREAM, deux caméras, étapes 0 à 9** : tri YOLO 4/4, DREAM avant/après fine-tuning réel (18,7 → 1,69 px), extrinsèque sans marqueur, essais CSV du 15/10, limites de la référence |
 | [docs/protocole_yolo_gazebo/CRITERES.md](docs/protocole_yolo_gazebo/CRITERES.md) | Critères et plages attendues (DREAM, YOLO, thermique) — proposés, pas encore validés |
 | [docs/PINCE_SUPPORT_AXE_J6.md](docs/PINCE_SUPPORT_AXE_J6.md) | Pince remontée sur support dans l'axe de J6 : conséquences sur le déport d'outil et les hauteurs |
