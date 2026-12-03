@@ -1,5 +1,46 @@
 # Reprise — pick adaptatif LIVE par démonstration
 
+## État actuel (3 décembre 2026 — matin, arrivée d'un prestataire sur la liaison PC ↔ Pi)
+
+### Ce qui a été accompli
+- **`ONBOARDING.md` écrit** : guide d'arrivée pour un prestataire d'un mois (profil
+  C#/C++, réseau, électronique ; aucun ROS2 ni Python). Mission : **fiabiliser la liaison
+  PC ↔ Pi** (TCP 5005). Constats de départ : `gripper_bridge.py` est mono-client
+  (`listen(1)`, l.105) et sans timeout (`settimeout(None)`, l.138) ; un client résiduel
+  fige le bridge ; l'adresse de la Pi change ; le protocole n'est spécifié nulle part.
+- **E3.9b** (journal `~/dream_article/E3/E3_9b/journal.txt`) : essai court de 3 poses
+  conforme le 01/12 ; condition C (monde d'entraînement) finie à 11:29 (200 images,
+  0 pose écartée) ; condition A en attente d'une carte graphique libre. **État après le
+  01/12 11:29 non vérifié** : à relire avant toute conclusion.
+- Synthèse d'état du projet faite en séance (rien de nouveau mesuré).
+
+### Décisions prises
+- Fin des stages d'Osama et d'Alexis (Nanterre) ; l'encadrant est l'interlocuteur unique.
+- Mission principale du prestataire : le bridge. DREAM, article, Gazebo, IK et campagnes
+  ISO 9283 sont hors de son périmètre.
+- Livrables : spécification du protocole, faux robot + tests, sessions robustes
+  (timeout, heartbeat, second client jamais ignoré en silence), découverte de la Pi.
+- Branche prévue : `feature/bridge-robustesse`, depuis `main` (pas encore créée).
+
+### Prochaines actions
+1. [ROUGE] Lire le journal d'E3.9b et conclure : biais du générateur ou non.
+2. [ROUGE] Avant l'arrivée : corriger `.claude/rules/real-robot-safety.md` (affirme
+   encore que le robot n'a pas de pince) ; fournir au prestataire `tool_offset.json`, les
+   extrinsèques et `cam_2.{npz,meta.json}` (non commités) ; ouvrir l'accès Tailscale.
+3. [JAUNE] Trancher le sort des 5 fichiers modifiés non commités (`bridge_tour.py`,
+   `gripper_to_robot_bridge.py`, `mycobot_teleop.launch.py`, `teleop/mycobot_teleop.py`,
+   `teleop/teleop_dashboard.py`) : ils touchent la liaison que le prestataire reprend.
+4. [JAUNE] Indexer `ONBOARDING.md` dans `INDEX.md` ; la branche `chore/audit-nettoyage`
+   a 81 commits de retard sur `origin/main`.
+5. [VERT] Brouillon LinkedIn (dernier : 21 jours) ; embargo sur l'échec réel d'E3.9 à
+   trancher.
+
+### Commande rapide de reprise
+```bash
+bash scripts/etat_session.sh
+tail ~/dream_article/E3/E3_9b/journal.txt
+```
+
 ## État actuel (26 novembre 2026 — après-midi, E2 : 50 images réelles annotées, SVPRO P02)
 
 ### Ce qui a été accompli

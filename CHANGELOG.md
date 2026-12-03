@@ -9,6 +9,12 @@ et ce projet adhère au [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Non publié]
 
+### Onboarding — mission « bridge PC ↔ Pi » (03/12)
+
+- `ONBOARDING.md` (nouveau) : guide d'arrivée pour un prestataire d'un mois ; périmètre,
+  livrables et planning de la mission de fiabilisation du bridge, rituel de sécurité du
+  banc, repères Python pour un profil C#/C++.
+
 ### E2 — premières images réelles annotées, SVPRO P02 (26/11)
 
 - `scripts/extrinseque_robot_mire.py` (nouveau) : extrinsèque par ajustement de faisceau
