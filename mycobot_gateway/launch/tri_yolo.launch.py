@@ -137,11 +137,14 @@ def launch_scene(context):
             tri_scene.load_board(source, models), top,
             piece_reach=float(LaunchConfiguration('piece_reach').perform(context)) or None)
         fd, world_file = tempfile.mkstemp(prefix='mycobot_tri_yolo_', suffix='.sdf')
+        world = tri_scene.build_world(
+            source, layout if pieces else {}, WORLD_NAME,
+            drop=() if LaunchConfiguration('aruco').perform(context) == 'true'
+            else tri_scene.NEAR_MARKERS + tri_scene.FAR_MARKERS)
+        if LaunchConfiguration('state_reset').perform(context) == 'true':
+            world = with_state_reset(world)
         with os.fdopen(fd, 'w') as f:
-            f.write(tri_scene.build_world(
-                source, layout if pieces else {}, WORLD_NAME,
-                drop=() if LaunchConfiguration('aruco').perform(context) == 'true'
-                else tri_scene.NEAR_MARKERS + tri_scene.FAR_MARKERS))
+            f.write(world)
     else:
         # The world that rendered the 50K DREAM dataset, used as is: no pieces,
         # so no YOLO and no ground truth, DREAM only.
@@ -205,12 +208,15 @@ def launch_scene(context):
                 'world_name': world_name, 'world_file': world_file,
                 'camera_layout': 'dream50k', 'bridge_multicam': 'true',
                 'headless': LaunchConfiguration('headless'),
+                'gui_client': LaunchConfiguration('gui_client'),
+                'gz_extra_args': LaunchConfiguration('gz_extra_args'),
+                'run_on_start': LaunchConfiguration('run_on_start'),
                 'robot_appearance': LaunchConfiguration('robot_appearance'),
                 'robot_model_suffix': ROBOTS[LaunchConfiguration('robot').perform(context)],
                 'gui_config': gui_config,
             }.items()),
     ] + (sorting_nodes(seed, run_yaml, csv_path, panel) if sorting else []) + (
-        randomize_nodes(context, seed, run_yaml) if sorting and pieces else []) + [
+        randomize_nodes(context, seed, run_yaml, log_dir) if sorting and pieces else []) + [
         TimerAction(period=12.0, condition=IfCondition(LaunchConfiguration('observe')), actions=[
             LogInfo(msg=f'observation pose {tri_scene.OBSERVATION_Q_DEG} deg'),
             ExecuteProcess(cmd=['ros2', 'topic', 'pub', '--once', '-w', '1',
@@ -220,15 +226,38 @@ def launch_scene(context):
     ]
 
 
+PHYSICS_PLUGIN = '<plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics" />'
+
+
+def with_state_reset(world):
+    """Step-locked evaluations (step_lock.py): the physics engine named (DART, the default, which
+    steps on one thread) and the state_reset system, whose Update runs before Physics's."""
+    if world.count(PHYSICS_PLUGIN) != 1 or world.count('<sdf version="1.9">') != 1:
+        raise RuntimeError('state_reset: unexpected world header')
+    return world.replace('<sdf version="1.9">', '<sdf version="1.9" xmlns:gz="http://gazebosim.org/schema">').replace(
+        PHYSICS_PLUGIN,
+        '<plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics">'
+        '<engine><filename>gz-physics-dartsim-plugin</filename></engine></plugin>\n'
+        '    <plugin filename="gz-sim-python-system-loader-system" name="gz::sim::systems::PythonSystemLoader">'
+        '<module_name>state_reset</module_name><gz:system_priority>-100</gz:system_priority></plugin>')
+
+
 def randomize_nodes(context, seed, run_yaml):
     """Step 2: redraw pieces and bins without restarting Gazebo, button with the GUI."""
+def randomize_nodes(context, seed, run_yaml, log_dir):
+    """Step 2: redraw pieces and bins without restarting Gazebo; with the GUI, the
+    panel's buttons Randomiser and Démarrer le tri (one bilan_tris.csv row per sort)."""
     nodes = [Node(package='mycobot_gateway', executable='tri_scene_randomizer', output='screen',
                   parameters=[{'use_sim_time': True, 'world_name': WORLD_NAME, 'seed': seed,
                                'piece_reach': float(LaunchConfiguration('piece_reach').perform(context)),
                                'run_yaml': run_yaml}])]
     if (LaunchConfiguration('randomize_panel').perform(context) == 'true'
             and LaunchConfiguration('headless').perform(context) != 'true'):
-        nodes.append(Node(package='mycobot_gateway', executable='tri_scene_panel', output='screen'))
+        nodes.append(Node(package='mycobot_gateway', executable='tri_scene_panel', output='screen',
+                          parameters=[{'use_sim_time': True, 'world_name': WORLD_NAME, 'seed': seed,
+                                       'log_dir': str(log_dir or ''),
+                                       'wall_timeout_scale': float(
+                                           LaunchConfiguration('wall_timeout_scale').perform(context))}]))
     return nodes
 
 
@@ -266,6 +295,16 @@ def sorting_nodes(seed, run_yaml, csv_path, panel):
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('headless', default_value='false'),
+        DeclareLaunchArgument('gui_client', default_value='false', choices=['true', 'false'],
+                              description='with headless:=true, a Gazebo window as a viewer only '
+                                          '(sim_grasp.launch.py)'),
+        DeclareLaunchArgument('gz_extra_args', default_value='',
+                              description='appended to the headless server arguments'),
+        DeclareLaunchArgument('run_on_start', default_value='true', choices=['true', 'false'],
+                              description='false: the headless server starts paused (sim_grasp.launch.py)'),
+        DeclareLaunchArgument('state_reset', default_value='false', choices=['true', 'false'],
+                              description='load the state_reset system (step-locked evaluations); '
+                                          'GZ_SIM_SYSTEM_PLUGIN_PATH must hold scripts/gz_systems'),
         DeclareLaunchArgument('seed', default_value='-1',
                               description='Scene seed; -1 draws one and logs it'),
         DeclareLaunchArgument('piece_reach', default_value='0.0',
@@ -289,6 +328,9 @@ def generate_launch_description():
         DeclareLaunchArgument('yolo_exact_boxes', default_value='1', choices=['0', '1'],
                               description='1 = yolo26 box corners not truncated to integers '
                                           '(the truncation costs -0.5 px; the real bench keeps it)'),
+        DeclareLaunchArgument('wall_timeout_scale', default_value='1.0',
+                              description='Passed to the sort started by the panel: multiplies its '
+                                          'wall-clock timeouts (20 when a thermal guard freezes the run)'),
         DeclareLaunchArgument('randomize_panel', default_value='true', choices=['true', 'false'],
                               description='Button window for /tri_scene/randomize (step 2), with the GUI'),
         DeclareLaunchArgument('dream', default_value='false', choices=['true', 'false'],
