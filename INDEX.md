@@ -192,6 +192,7 @@ position du socle (test de décalage : 0 %). Voir [CLAUDE.md § DREAM — Septem
 | Document | Description |
 |----------|-------------|
 | [CONTRIBUTING.md](CONTRIBUTING.md) | **Source de vérité des conventions** : environnements Python, build, branches, commits, documentation, robot physique, mesures |
+| [ONBOARDING.md](ONBOARDING.md) | Guide d'arrivée du prestataire de décembre 2026 : mission « bridge PC ↔ Pi », rituel de sécurité du banc, repères pour un profil C#/C++ |
 | [SECURITY.md](SECURITY.md) | Signaler une vulnérabilité |
 | [ABOUT_proposals.md](ABOUT_proposals.md) | Description et mots-clés du dépôt sur GitHub (encart « About ») : texte en service et propositions |
 
